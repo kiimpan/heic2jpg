@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Vet
+        run: GOOS=windows GOARCH=amd64 go vet -tags nodynamic ./...
+
+      - name: Build
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: "0"
+        run: go build -tags nodynamic -trimpath -ldflags "-s -w" -o heic2jpg.exe .
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          ## Download
+
+          Download **heic2jpg.exe** below. No installation needed.
+
+          ## Usage
+
+          - Drag and drop HEIC photos or folders onto `heic2jpg.exe`, **or**
+          - put `heic2jpg.exe` in a folder with HEIC photos and double-click it.
+
+          Each JPEG is saved next to its original. EXIF data (date, GPS, camera) and the colour profile are kept, and existing files are never overwritten.
+
+          Windows SmartScreen may warn the first time you run it, because the exe is not code-signed. Click **More info** → **Run anyway**.
+          EOF
+          gh release create "$GITHUB_REF_NAME" heic2jpg.exe \
+            --title "heic2jpg $GITHUB_REF_NAME" \
+            --notes-file notes.md

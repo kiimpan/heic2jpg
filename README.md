@@ -22,11 +22,11 @@ The first time you run it, Windows SmartScreen may say *"Windows protected your 
 
 Each JPEG is saved next to its original with the same name, so `IMG_1234.HEIC` becomes `IMG_1234.jpg`. It uses JPEG quality 92, and the JPEG gets the same modification date as the original.
 
-> The program's console messages are in Swedish.
+> The program's console messages are in English.
 
 ## Building from source
 
-Requires [Go](https://go.dev/dl/) 1.25 or newer. No C compiler is needed.
+Requires [Go](https://go.dev/dl/) 1.27.5 or newer. No C compiler is needed.
 
 ```sh
 go build -tags nodynamic -trimpath -ldflags "-s -w" -o heic2jpg.exe .

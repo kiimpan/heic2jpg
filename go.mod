@@ -1,6 +1,6 @@
 module github.com/kiimpan/heic2jpg
 
-go 1.25.0
+go 1.27.5
 
 require github.com/gen2brain/heic v0.7.2
 

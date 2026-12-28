@@ -1,14 +1,15 @@
-// heic2jpg konverterar HEIC/HEIF-bilder till JPEG.
+// heic2jpg converts HEIC/HEIF images to JPEG.
 //
-// Användning:
-//   - Dra och släpp bilder och/eller mappar på heic2jpg.exe
-//   - Eller dubbelklicka på heic2jpg.exe för att konvertera alla HEIC-bilder
-//     i mappen där programmet ligger (inklusive undermappar).
+// Usage:
+//   - Drag and drop images and/or folders onto heic2jpg.exe
+//   - Or double-click heic2jpg.exe to convert all HEIC images
+//     in the folder where the program is located (including subfolders).
 //
-// JPEG-filen sparas bredvid originalet med samma namn. Befintliga filer
-// skrivs aldrig över. EXIF (datum, GPS, kamera) och färgprofil följer med.
+// The JPEG file is saved next to the original with the same name. Existing
+// files are never overwritten. EXIF (date, GPS, camera) and color profile
+// are preserved.
 //
-// Copyright (C) 2026 Kim Hedlund. Licensierad under AGPL-3.0, se LICENSE.
+// Copyright (C) 2026 Kim Hedlund. Licensed under AGPL-3.0, see LICENSE.
 package main
 
 import (
@@ -31,25 +32,25 @@ import (
 const jpegQuality = 92
 
 func main() {
-	fmt.Println("HEIC till JPEG")
-	fmt.Println("==============")
+	fmt.Println("HEIC to JPEG")
+	fmt.Println("============")
 	fmt.Println()
 
 	roots := os.Args[1:]
 	if len(roots) == 0 {
 		exe, err := os.Executable()
 		if err != nil {
-			exitWithPause("Kunde inte hitta programmets mapp: %v", err)
+			exitWithPause("Could not find the program's folder: %v", err)
 		}
 		roots = []string{filepath.Dir(exe)}
-		fmt.Printf("Letar efter HEIC-bilder i: %s\n\n", roots[0])
+		fmt.Printf("Looking for HEIC images in: %s\n\n", roots[0])
 	}
 
 	files := findHeicFiles(roots)
 	if len(files) == 0 {
-		exitWithPause("Hittade inga HEIC-bilder.\n\nTips: dra och släpp bilder eller en mapp på heic2jpg.exe.")
+		exitWithPause("No HEIC images found.\n\nTip: drag and drop images or a folder onto heic2jpg.exe.")
 	}
-	fmt.Printf("Hittade %d HEIC-bild(er). Konverterar...\n\n", len(files))
+	fmt.Printf("Found %d HEIC image(s). Converting...\n\n", len(files))
 
 	var progress, done, skipped, failed atomic.Int32
 	var printMu sync.Mutex
@@ -70,10 +71,10 @@ func main() {
 				switch {
 				case err == errExists:
 					skipped.Add(1)
-					report("Hoppar över %s (%s finns redan)", filepath.Base(src), filepath.Base(dst))
+					report("Skipping %s (%s already exists)", filepath.Base(src), filepath.Base(dst))
 				case err != nil:
 					failed.Add(1)
-					report("FEL: %s: %v", filepath.Base(src), err)
+					report("ERROR: %s: %v", filepath.Base(src), err)
 				default:
 					done.Add(1)
 					report("%s -> %s", filepath.Base(src), filepath.Base(dst))
@@ -88,12 +89,12 @@ func main() {
 	wg.Wait()
 
 	fmt.Println()
-	msg := fmt.Sprintf("Klart! %d konverterade", done.Load())
+	msg := fmt.Sprintf("Done! %d converted", done.Load())
 	if s := skipped.Load(); s > 0 {
-		msg += fmt.Sprintf(", %d hoppades över", s)
+		msg += fmt.Sprintf(", %d skipped", s)
 	}
 	if f := failed.Load(); f > 0 {
-		msg += fmt.Sprintf(", %d misslyckades", f)
+		msg += fmt.Sprintf(", %d failed", f)
 	}
 	exitWithPause("%s.", msg)
 }
@@ -103,7 +104,7 @@ func findHeicFiles(roots []string) []string {
 	for _, root := range roots {
 		info, err := os.Stat(root)
 		if err != nil {
-			fmt.Printf("Kan inte läsa %s: %v\n", root, err)
+			fmt.Printf("Cannot read %s: %v\n", root, err)
 			continue
 		}
 		if !info.IsDir() {
@@ -127,7 +128,7 @@ func isHeic(path string) bool {
 	return ext == ".heic" || ext == ".heif"
 }
 
-var errExists = fmt.Errorf("finns redan")
+var errExists = fmt.Errorf("already exists")
 
 func convert(src string) (string, error) {
 	dst := strings.TrimSuffix(src, filepath.Ext(src)) + ".jpg"
@@ -141,7 +142,7 @@ func convert(src string) (string, error) {
 	}
 	img, err := heic.Decode(bytes.NewReader(data))
 	if err != nil {
-		return dst, fmt.Errorf("kunde inte läsa bilden: %w", err)
+		return dst, fmt.Errorf("could not decode image: %w", err)
 	}
 
 	var buf bytes.Buffer
@@ -150,7 +151,7 @@ func convert(src string) (string, error) {
 	}
 	out := insertMetadata(buf.Bytes(), data)
 
-	// O_EXCL så att vi aldrig skriver över en fil som dykt upp under tiden.
+	// O_EXCL so we never overwrite a file that appeared in the meantime.
 	f, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return dst, err
@@ -174,14 +175,14 @@ func convert(src string) (string, error) {
 func exitWithPause(format string, a ...any) {
 	fmt.Printf(format+"\n", a...)
 	fmt.Println()
-	fmt.Print("Tryck Enter för att stänga...")
+	fmt.Print("Press Enter to close...")
 	bufio.NewReader(os.Stdin).ReadString('\n')
 	os.Exit(0)
 }
 
-// --- Metadata: EXIF och ICC-färgprofil från HEIC till JPEG ---
+// --- Metadata: EXIF and ICC color profile from HEIC to JPEG ---
 
-// insertMetadata lägger in EXIF (APP1) och ICC-profil (APP2) direkt efter SOI.
+// insertMetadata inserts EXIF (APP1) and ICC profile (APP2) right after SOI.
 func insertMetadata(jpg, heicData []byte) []byte {
 	exif, icc := heicMetadata(heicData)
 	if exif == nil && icc == nil {
@@ -194,7 +195,7 @@ func insertMetadata(jpg, heicData []byte) []byte {
 		writeSegment(&out, 0xE1, append([]byte("Exif\x00\x00"), exif...))
 	}
 	if icc != nil {
-		const chunk = 65519 // max nyttolast per APP2 efter "ICC_PROFILE\0" + 2 byte
+		const chunk = 65519 // max payload per APP2 after "ICC_PROFILE\0" + 2 bytes
 		count := (len(icc) + chunk - 1) / chunk
 		if count <= 255 {
 			for i := 0; i < count; i++ {
@@ -214,7 +215,7 @@ func writeSegment(w *bytes.Buffer, marker byte, payload []byte) {
 	w.Write(payload)
 }
 
-// heicMetadata hämtar EXIF (TIFF-data) och ICC-profil ur HEIC-filens meta-box.
+// heicMetadata extracts EXIF (TIFF data) and the ICC profile from the HEIC file's meta box.
 func heicMetadata(data []byte) (exif, icc []byte) {
 	var meta []byte
 	eachBox(data, func(typ string, body []byte) bool {
@@ -246,8 +247,8 @@ func heicMetadata(data []byte) (exif, icc []byte) {
 			off := int(binary.BigEndian.Uint32(payload))
 			if 4+off < len(payload) {
 				exif = bytes.Clone(payload[4+off:])
-				// Avkodaren har redan roterat pixlarna, så nollställ orienteringen
-				// för att bilden inte ska roteras en gång till.
+				// The decoder has already rotated the pixels, so reset the orientation
+				// so the image is not rotated a second time.
 				if !resetOrientation(exif) {
 					exif = nil
 				}
@@ -273,7 +274,7 @@ func heicMetadata(data []byte) (exif, icc []byte) {
 	return exif, icc
 }
 
-// eachBox går igenom ISOBMFF-boxar i b och anropar fn tills den returnerar false.
+// eachBox walks ISOBMFF boxes in b and calls fn until it returns false.
 func eachBox(b []byte, fn func(typ string, body []byte) bool) {
 	for len(b) >= 8 {
 		size := uint64(binary.BigEndian.Uint32(b))
@@ -328,7 +329,7 @@ func exifItemID(iinf []byte) (uint32, bool) {
 	return id, found
 }
 
-// itemData läser ett items data enligt iloc (endast construction_method 0, dvs. filoffset).
+// itemData reads an item's data according to iloc (construction_method 0 only, i.e. file offset).
 func itemData(iloc []byte, want uint32, file []byte) []byte {
 	r := &reader{b: iloc}
 	version := r.u8()
@@ -376,8 +377,8 @@ func itemData(iloc []byte, want uint32, file []byte) []byte {
 	return nil
 }
 
-// resetOrientation sätter EXIF-taggen Orientation (0x0112) i IFD0 till 1.
-// Returnerar false om TIFF-datan inte ser giltig ut.
+// resetOrientation sets the EXIF Orientation tag (0x0112) in IFD0 to 1.
+// Returns false if the TIFF data does not look valid.
 func resetOrientation(tiff []byte) bool {
 	if len(tiff) < 8 {
 		return false
@@ -428,7 +429,7 @@ func (r *reader) nibbles() (int, int) {
 	return int(v >> 4), int(v & 0xF)
 }
 
-// n läser ett big-endian heltal på size byte (0, 1, 2, 4 eller 8).
+// n reads a big-endian integer of size bytes (0, 1, 2, 4 or 8).
 func (r *reader) n(size int) uint64 {
 	if size > len(r.b) {
 		r.bad, r.b = true, nil
